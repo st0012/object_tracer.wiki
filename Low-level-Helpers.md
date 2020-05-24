@@ -120,3 +120,75 @@ Method: count generated sql: SELECT COUNT(*) FROM "posts" from /PROJECT_PATH/rai
 Method: each generated sql: SELECT "posts".* FROM "posts" from /PROJECT_PATH/rails-6-sample/app/views/posts/index.html.erb:16
 Method: count generated sql: SELECT COUNT(*) FROM "posts" WHERE "posts"."user_id" = ? from /PROJECT_PATH/rails-6-sample/app/views/posts/index.html.erb:31
 ```
+
+### Options
+#### with_trace_to
+It takes an integer as the number of traces we want to put into `trace`. Default is `nil`, so `trace` would be empty. 
+
+```ruby
+stan = Student.new("Stan", 18)
+tap_on!(stan, with_trace_to: 5)
+
+stan.name
+
+puts(device.calls.first.trace) #=>
+/Users/st0012/projects/tapping_device/spec/tapping_device_spec.rb:287:in `block (4 levels) in <top (required)>'
+/Users/st0012/.rbenv/versions/2.5.1/lib/ruby/gems/2.5.0/gems/rspec-core-3.8.2/lib/rspec/core/example.rb:257:in `instance_exec'
+/Users/st0012/.rbenv/versions/2.5.1/lib/ruby/gems/2.5.0/gems/rspec-core-3.8.2/lib/rspec/core/example.rb:257:in `block in run'
+/Users/st0012/.rbenv/versions/2.5.1/lib/ruby/gems/2.5.0/gems/rspec-core-3.8.2/lib/rspec/core/example.rb:503:in `block in with_around_and_singleton_context_hooks'
+/Users/st0012/.rbenv/versions/2.5.1/lib/ruby/gems/2.5.0/gems/rspec-core-3.8.2/lib/rspec/core/example.rb:460:in `block in with_around_example_hooks'
+/Users/st0012/.rbenv/versions/2.5.1/lib/ruby/gems/2.5.0/gems/rspec-core-3.8.2/lib/rspec/core/hooks.rb:464:in `block in run'
+```
+
+#### track_as_records
+It makes the device to track objects as they are ActiveRecord instances. For example:
+
+```ruby
+tap_on!(@post, track_as_records: true)
+post = Post.find(@post.id) # same record but a different object
+post.title #=> this call will be recorded as well
+```
+
+#### exclude_by_paths
+It takes an array of call path patterns that we want to skip. This could be very helpful when working on a large project like Rails applications.
+
+```ruby
+tap_on!(@post, exclude_by_paths: [/active_record/]).and_print(:method_name_and_location)
+```
+
+```
+_read_attribute FROM  /RUBY_PATH/gems/2.6.0/gems/activerecord-5.2.0/lib/active_record/attribute_methods/read.rb:40
+name FROM  /PROJECT_PATH/sample/app/views/posts/show.html.erb:5
+_read_attribute FROM  /RUBY_PATH/gems/2.6.0/gems/activerecord-5.2.0/lib/active_record/attribute_methods/read.rb:40
+user_id FROM  /PROJECT_PATH/sample/app/views/posts/show.html.erb:10
+.......
+
+# versus
+
+name FROM  /PROJECT_PATH/sample/app/views/posts/show.html.erb:5
+user_id FROM  /PROJECT_PATH/sample/app/views/posts/show.html.erb:10
+to_param FROM  /RUBY_PATH/gems/2.6.0/gems/actionpack-5.2.0/lib/action_dispatch/routing/route_set.rb:236
+```
+
+#### filter_by_paths
+
+Like `exclude_by_paths`, but work in the opposite way.
+
+
+### Payload
+All tapping methods (start with `tap_`) takes a block and yield a `Payload` object as a block argument. It responds to
+
+- `target` - the target for `tap_x` call
+- `receiver` - the receiver object
+- `method_name` - method’s name (symbol) 
+    - e.g. `:name`
+- `method_object` - the method object that's being called. It might be `nil` in some edge cases.
+- `arguments` - arguments of the method call
+    - e.g. `{name: “Stan”, age: 25}`
+- `return_value` - return value of the method call
+- `filepath` - path to the file that performs the method call
+- `line_number` 
+- `defined_class` - in which class that defines the method being called
+- `trace` - stack trace of the call. Default is an empty array unless `with_trace_to` option is set
+- `sql` - sql that generated from the call (only present in `tap_sql!` payloads)
+- `tp` - trace point object of this call
